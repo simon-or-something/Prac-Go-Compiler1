@@ -5,6 +5,7 @@ func main() -> int {
      // it looks and feels a lot like the son of Javascript and Python with some C
      // idk if i like the syntax, but tbh only the lexer and the parser need to then be changed
      // besides, syntax is skill issue
-     return 0
+     var hello.world = 69;
+     return 0x0
 }
 // this is a test

@@ -334,6 +334,225 @@ I decided to rewrite the lexer, with a different approach: select the mode immed
 For example, instead of keeping track of state externally via a variable and checking for variable changes, on the first matching symbol I enter a munching loop
 I will probably revert it later on just to have both once everything else works
 
+In a test case I ran locally, symbol, which I totally have not fat-fingered, ~hello.world~, parses as one symbol
+#+BEGIN_SRC bash
+  ...
+  charTypeSymbol var
+  charTypeSymbol hello.world
+  ...
+#+END_SRC
+Huh
+#+BEGIN_EXPORT markdown
+# Prompt:
+https://pkg.go.dev/unicode
+Given is this. How do i see the membership of each group? There is Pc, but how do i see the classifiations for each symbol?
+
+# Response:
+A category like unicode.Pc doesn't hold a list of characters. It's a *unicode.RangeTable, which stores ranges of code points (R16 and R32 slices of {Lo, Hi, Stride}). To see the characters, you walk those ranges. To go the other way and get the categories for one character, you check it against every table in the unicode.Categories map with unicode.Is.
+
+```go
+package main
+
+import (
+	"fmt"
+	"sort"
+	"unicode"
+)
+
+// members expands a RangeTable into the actual runes it contains.
+func members(t *unicode.RangeTable) []rune {
+	var rs []rune
+	for _, r := range t.R16 {
+		for c := uint32(r.Lo); c <= uint32(r.Hi); c += uint32(r.Stride) {
+			rs = append(rs, rune(c))
+		}
+	}
+	for _, r := range t.R32 {
+		for c := r.Lo; c <= r.Hi; c += r.Stride {
+			rs = append(rs, rune(c))
+		}
+	}
+	return rs
+}
+
+// categoriesOf reports every general category a rune belongs to.
+func categoriesOf(r rune) []string {
+	var cats []string
+	for name, table := range unicode.Categories {
+		if unicode.Is(table, r) {
+			cats = append(cats, name)
+		}
+	}
+	sort.Strings(cats) // map iteration order is random
+	return cats
+}
+
+func main() {
+	for _, r := range members(unicode.Pc) {
+		fmt.Printf("%U %q\n", r, r)
+	}
+	for _, r := range "a_1€ " {
+		fmt.Printf("%q -> %v\n", r, categoriesOf(r))
+	}
+}
+```
+#+END_EXPORT
+https://pkg.go.dev/unicode
+That is neat, okay brief excursion:
+https://cs.opensource.google/go/go/+/refs/tags/go1.27.4:src/unicode/tables.go;l=5346
+...and
+#+BEGIN_SRC go
+  package main
+
+  import (
+      "fmt"
+      "unicode"
+  )
+
+  func name(stuff int) string {
+  	switch stuff {
+  	case 0: return  "unicode.Cc"
+  	case 1: return  "unicode.Cf"
+      //case 2: unicode.Cn,
+  	case 2: return  "unicode.Co"
+  	case 3: return  "unicode.Cs"
+  	case 4: return  "unicode.Digit"
+  	case 5: return  "unicode.Nd"
+  	//case 6: unicode.LC,
+  	case 6: return  "unicode.Letter"
+  	case 7: return  "unicode.L"
+  	case 8: return  "unicode.Lm"
+  	case 9: return  "unicode.Lo"
+  	case 10: return "unicode.Lower"
+  	case 11: return "unicode.Ll"
+  	case 12: return "unicode.Mark"
+  	case 13: return "unicode.M"
+  	case 14: return "unicode.Mc"
+  	case 15: return "unicode.Me"
+  	case 16: return "unicode.Mn"
+  	case 17: return "unicode.Nl"
+  	case 18: return "unicode.No"
+  	case 19: return "unicode.Number"
+  	case 20: return "unicode.N"
+  	case 21: return "unicode.Other"
+  	case 22: return "unicode.C"
+  	case 23: return "unicode.Pc"
+  	case 24: return "unicode.Pd"
+  	case 25: return "unicode.Pe"
+  	case 26: return "unicode.Pf"
+  	case 27: return "unicode.Pi"
+  	case 28: return "unicode.Po"
+  	case 29: return "unicode.Ps"
+  	case 30: return "unicode.Punct"
+  	case 31: return "unicode.P"
+  	case 32: return "unicode.Sc"
+  	case 33: return "unicode.Sk"
+  	case 34: return "unicode.Sm"
+  	case 35: return "unicode.So"
+  	case 36: return "unicode.Space"
+  	case 37: return "unicode.Z"
+  	case 38: return "unicode.Symbol"
+  	case 39: return "unicode.S"
+  	case 40: return "unicode.Title"
+  	case 41: return "unicode.Lt"
+  	case 42: return "unicode.Upper"
+  	case 43: return "unicode.Lu"
+  	case 44: return "unicode.Zl"
+  	case 45: return "unicode.Zp"
+  	case 46: return "unicode.Zs"
+  }
+
+  func dump_symbols() {
+  	arr := []*unicode.RangeTable{unicode.Cc, unicode.Cf,
+  		//unicode.Cn,
+  		unicode.Co,
+  		unicode.Cs,
+  		unicode.Digit,
+  		unicode.Nd,
+  		//unicode.LC,
+  		unicode.Letter,
+  		unicode.L,
+  		unicode.Lm,
+  		unicode.Lo,
+  		unicode.Lower,
+  		unicode.Ll,
+  		unicode.Mark,
+  		unicode.M,
+  		unicode.Mc,
+  		unicode.Me,
+  		unicode.Mn,
+  		unicode.Nl,
+  		unicode.No,
+  		unicode.Number,
+  		unicode.N,
+  		unicode.Other,
+  		unicode.C,
+  		unicode.Pc,
+  		unicode.Pd,
+  		unicode.Pe,
+  		unicode.Pf,
+  		unicode.Pi,
+  		unicode.Po,
+  		unicode.Ps,
+  		unicode.Punct,
+  		unicode.P,
+  		unicode.Sc,
+  		unicode.Sk,
+  		unicode.Sm,
+  		unicode.So,
+  		unicode.Space,
+  		unicode.Z,
+  		unicode.Symbol,
+  		unicode.S,
+  		unicode.Title,
+  		unicode.Lt,
+  		unicode.Upper,
+  		unicode.Lu,
+  		unicode.Zl,
+  		unicode.Zp,
+  		unicode.Zs}
+  	for idx, tbl := range arr {
+  		for _, r := range members(tbl) {
+  			if r > 128 {
+  				break
+  			}
+  			fmt.Printf("%s: %U %q\n", name(idx), r, r)
+  		}
+  	}
+  }
+
+  func members(t *unicode.RangeTable) []rune {
+  	var rs []rune
+  	for _, r := range t.R16 {
+  		for c := uint32(r.Lo); c <= uint32(r.Hi); c += uint32(r.Stride) {
+  			rs = append(rs, rune(c))
+  		}
+  	}
+  	for _, r := range t.R32 {
+  		for c := r.Lo; c <= r.Hi; c += r.Stride {
+  			rs = append(rs, rune(c))
+  		}
+  	}
+  	return rs
+  }
+
+  func main() {
+      dump_symbols()
+  }
+#+END_SRC
+That does not feel accurate but Go has runes be ~i32~ (https://go.dev/blog/strings)... besides, this is horribly inefficient.
+I toss so many symbols instead of just stopping iteration after ~r > 128~, but this was only to test ASCII symbols, not write performing code
+I run it once and pipe it into a file ([[file:code_symbols]])
+I could have asked the browser-resident AI what each symbol means, yes, but I could also /not/ do that and test my Go experience
+Which is incredibly ironic: I write a compiler to learn Go and make a small script to test what I've learnt, instead of making small scripts and writing a compiler to test like normal people
+I like compilers, and this is me breaking out of my self-imposed prison: I used to ego code in C compulsively out of insecurity:
+I thought "I cannot be a programmer unless my fundamentals are good", and "The language should not matter, I should be so good at programming that fundamentals are easy to implement"
+And while that is true, complex programs to consolidate fundamentals won't consolidate fundamentals if the program is not complex (see the graveyard in my GitHub)
+Besides, I can always rewrite this into C: the logic stays the same anyhow, it's just to ask "and now without your modern features? do you know where you came from?"
+Unless I have to implement an RB tree from scratch with no searching, I think I can manage comfortably
+My mate and I from uni started a LeetCode club for which I am the marker, which is an honour
+
+ANYWAY about numerics now:
 I went down a brief rabbithole of different radii:
 1. Unary
 2. Binary
@@ -491,6 +710,34 @@ That's not surprising, but disappointing nonetheless
 I should consider implementing custom errors: for the lexers numerics, if a numeric goes like 0x and it ends there, then it should be invalid
 I will do that another time
 
+I realised an issue in the delimiter code... because I match ~>>~, so by extension ~))~ would be matched too
+#+BEGIN_EXPORT markdown
+# Prompt:
+Find me a source to the fact that >> was parsed as one token in C++
+
+# Response:
+The best primary source is the C++ standards committee paper that fixed it: **N1757, "Right Angle Brackets" (Revision 2) by Daveed Vandevoorde, 2005**, which was adopted into C++11.
+
+The paper opens by noting that ever since angle brackets were introduced, C++ programmers have been surprised that two consecutive right angle brackets must be separated by whitespace. Its fix is framed as deciding that in certain circumstances a >> token is treated as two right angle brackets rather than a right shift operator, which shows directly that `>>` was a single token.
+
+The earlier revision, **N1699 (2004)**, states the cause even more explicitly. It gives `typedef std::vector<std::vector<bool>> Flags;` as an error and explains that the problem follows directly from the "maximum munch" principle and the fact that >> is a valid token (right shift) in C++.
+
+For a less formal source, Bjarne Stroustrup's C++11 FAQ on isocpp.org covers it under "Right-angle brackets." It explains that the lexer that recognizes >> as a token (usually meaning right shift or input) knows nothing about templates or nested template argument lists, and it links back to N1757.
+
+If you need the normative rule itself, the "maximal munch" rule is in the C++98/03 standard at [lex.pptoken] paragraph 3 (§2.4/3). I'm giving that section reference from memory, so check it against your copy of the standard.
+
+Sources:
+- [N1757 – Right Angle Brackets (Revision 2)](https://wg21.link/N1757)
+- [N1699 – Right Angle Brackets (Revision 1)](https://open-std.org/JTC1/SC22/WG21/docs/papers/2004/n1699.html)
+- [isocpp.org – C++11 Language Extensions FAQ](https://isocpp.org/wiki/faq/cpp11-language-misc)
+#+END_EXPORT
+I will admit that I don't know how C++ solves it, so my idea is that I just split in the lowering to lexemes, like how I lower symbols to keywords
+
+Current running total:
+- keep running the base of numbers
+- match the symbols to keywords
+- validate the token stream with a custom BNF validation implementation
+- for the separators, split them up if they aren't a recognised operator
 ** Parser
 Let it be known that the goal of a parser is to (not in order):
 - create and check the structure for and of the code,
@@ -507,7 +754,7 @@ you don't need a very detailed AST
 This is also where the BNF is "checked", although there is no real "checking": you define parse rules for the language, and the (e)BNF describes it
 BNFs are also used in manual compiler writing, manual here meaning without parser generators or other funky nonsense
 BNFs just describe the language implemented, and don't really prescribe it (unless you use a parser generator)
-Apparently so, at least: I have decided to start consuming resources like courses and books, and in [[https://craftinginterpretes.com][crafting interpreters]] chapter 5 they design a grammar
+Apparently so, at least: I have decided to start consuming resources like courses and books, and in [[https://craftinginterpreters.com][crafting interpreters]] chapter 5 they design a grammar
 It does happen, I didn't see any value in doing so myself because I want playroom and silly ideas.
 
 I am unsure whether I want to make a (lexeme stream) -> parse tree -> abstract syntax tree, or (lexeme stream) -> abstract syntax tree directly
